@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" href="./images/favicon.ico">
+<title>The Web Half</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+/* IMPORTANT: NO HEIGHT LOCK */
+html {
+    width: 100%;
+}
+
+body {
+    min-height: 100vh;
+    background-image: url("./images/background.jpg");
+    background-size: 100vw 100vh;
+    background-position: center;
+    background-repeat: no-repeat;
+    position: relative;
+    font-family: sans-serif;
+
+    overflow-y: hidden;
+}
+
+/* ================= INTRO ================= */
+
+#introOverlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 3000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#introContent {
+    color: white;
+    padding: 40px 60px;
+    text-align: center;
+}
+
+#introContent h1 {
+    font-size: 48px;
+    margin-bottom: 20px;
+}
+
+#introContent img {
+    width: 20vw;        
+    height: auto;        
+    margin: 20px 0;     
+    display: block;      
+    margin-left: auto;
+    margin-right: auto;
+	margin-bottom: -1px;
+	margin-top: 5px;
+}
+
+#startButton {
+    margin-top: -1.5px;
+    padding: 12px 30px;
+    font-size: 18px;
+	background: #cfb9a7;
+    font-family: cursive;
+	font-weight: bold;
+    cursor: pointer;
+	border-radius: 45%;
+}
+
+/* ================= MAP HITBOXES ================= */
+
+#mapHitboxes {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+}
+
+.box {
+    position: absolute;
+    background: black;
+    background: rgba(0, 0, 0, 0);
+    cursor: pointer;
+    transition: background 0.3s;
+}
+
+.box:hover {
+    background: rgba(218, 165, 32, 0.2);
+}
+
+.restaraunt    { width: 18%; height: 22%; top: 11%; right: 4.8%; }
+.tv_studio     { width: 10%; height: 30%; bottom: 4%; left: 5.5%; }
+.bribe_office  { width: 11%; height: 31.5%; left: 9.8%; top: 5.5%; border-radius: 60px 40px 0px 0px; }
+.brother_house { width: 10%; height: 39%; right: 11.1%; bottom: 3%; border-radius: 50px 50px 0px 0px; }
+.park          { width: 45%; height: 54%; bottom: 0%; left: 27%; border-radius: 160px 120px 0px 0px; }
+
+
+.box img.star {
+    position: relative;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 60px;  
+    height: 70px;
+    pointer-events: none; /* don’t block clicks */
+    z-index: 50;
+}
+
+.parkPrize {
+    position: absolute;
+    width: 100px;
+    height: 100px;
+    bottom: 8%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: none; 
+    z-index: 999;
+    background-image: url("./images/cat.png");
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+	cursor: pointer;
+}
+
+#catPopup {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 4000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+}
+
+#catPopupContent {
+    background: black;
+	opacity: 0.75;
+    color: white;
+    padding: 20px;
+    border: 2px solid white;
+    text-align: center;
+}
+
+#catPopupContent h2 {
+    font-size: 30px;
+    margin-bottom: 10px;
+}
+
+
+/* ================= TEMPLATE OVERLAY ================= */
+
+#templateOverlay {
+    position: fixed;
+    inset: 0;
+    background: #352e2ef0;
+    z-index: 500;
+    display: none;
+
+    overflow-y: hidden;
+}
+
+/* BACK BUTTON */
+#templateOverlay #hitboxes {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    pointer-events: none;
+}
+
+#templateOverlay .box {
+    pointer-events: auto;
+}
+
+#backButton {
+    filter: invert(1); 
+    width: 10%;
+    height: 18%;
+    left: 3%;
+    top: 3%;
+    background: url("./images/arrowThick.png") center/contain no-repeat;
+}
+
+/* CONTENT */
+#contentLayer {
+    min-height: 120vh; /* FORCE SCROLL FOR TESTING */
+    display: flex;
+    gap: 15px;
+    padding: 180px 20px 60px;
+    align-items: flex-start;
+    justify-content: space-evenly;
+}
+
+#contentLayer video {
+    width: 45%;
+    max-width: 800px;
+    aspect-ratio: 16 / 9;
+	border:2px solid white;
+}
+
+#gameContainer {
+    width: 40%;
+    max-width: 800px;
+    border: 2px solid white;
+    padding: 1px;
+    position: relative; 
+
+    display: flex; 
+    justify-content: center;
+}
+
+#gameFrame {
+    width: 100%;
+    height: 350px; /* smaller height */
+    max-height: 400px; /* responsive limit */
+}
+
+#gameCover {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    align-content: center;
+    justify-content: center;
+    font-size: 30px;
+    text-align: center;
+    background-color: #342b2a;
+    color: white;
+    z-index: 100;
+	padding-left: 2px;
+    padding-right: 2px;
+}
+
+/* RESPONSIVE */
+@media (max-width: 768px) {
+    body {
+        overflow-y: auto; /* allow Y-scroll on small screens */
+    }
+	
+	    #templateOverlay {
+        overflow-y: auto; /* scroll only inside overlay on small screens */
+    }
+	
+    #contentLayer {
+        flex-direction: column;
+		padding: 50px 20px 60px;
+	    gap: 30px;
+    }
+	
+    #contentLayer video,#gameContainer {
+        width: 100%;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<!-- INTRO -->
+<div id="introOverlay">
+    <div id="introContent">
+		<div style="color:white; font-size: 22px;"> <b> Αν θες να με ξαναδείς, μάζεψε 4 αστέρια! </b> </div>
+        <img src="./images/catHead.png">
+        <button id="startButton">MEOW</button>
+    </div>
+</div>
+
+<!-- CREDITS -->
+<div id="catPopup">
+    <div id="catPopupContent">
+	    <h1> Ελπίζουμε να σου άρεσε η εμπειρία :) </h1> 
+		<br> <br>
+        <h2> Μάριος Π. - Web Design <br> 
+		     Ελπίδα Ζ. - Game Design <br> 
+			 Κυριάκος - Sound Design <br> 
+			 Ελένη - Γραφιστικά <br> 
+			 Θάνος - Μοντάζ <br> 
+			 Αιμιλία - Χαρακτήρες <br> <br>
+			 Tony το Γατόνι: Meow (ωστε με βρήκες)
+	     </h2>
+    </div>
+</div>
+
+<!-- MAP -->
+<div id="mapHitboxes">
+    <div class="box restaraunt" data-location="restaraunt"></div>
+    <div class="box tv_studio" data-location="tv_studio"></div>
+    <div class="box bribe_office" data-location="bribe_office"></div>
+    <div class="box brother_house" data-location="brother_house"></div>
+    <div class="box park"></div>
+	<div class="parkPrize"></div>
+</div>
+
+<!-- TEMPLATE -->
+<div id="templateOverlay">
+
+    <div id="hitboxes">
+        <div class="box" id="backButton"></div>
+    </div>
+
+    <div id="contentLayer">
+        <video id="mainVideo" controls></video>
+
+        <div id="gameContainer">
+		    <div id="gameCover"> <b> ΠΑΡΑΚΟΛΟΥΘΗΣΕ ΤΟΝ ΔΙΑΛΟΓΟ <br> ΓΙΑ ΝΑ ΞΕΚΛΕΙΔΩΣΕΙΣ ΤΟ MINIGAME </b>  </div> <!-- COVER OF THE GAME FRAME -->
+            <iframe id="gameFrame"
+                    width="100%"
+                    height="100%"
+                    frameborder="0"></iframe>
+        </div>
+    </div>
+
+</div>
+
+<script>
+/* ================= GLOBAL BOOLEAN VARIABLES ================= */
+window.redStar = false;
+window.blueStar = false;
+window.greenStar = false;
+window.yellowStar = false;
+
+
+/* ================= URBAN SOUND ================= */
+const backgroundMusic = new Audio("./sounds/Urban.wav"); 
+backgroundMusic.loop = true;
+backgroundMusic.volume = 0.2;
+
+/* ================= PARK SOUND ================= */
+const parkSound = new Audio("./sounds/Park.wav");
+parkSound.loop = false;
+parkSound.volume = 0.8;
+
+
+
+/* INTRO */
+const introOverlay = document.getElementById("introOverlay");
+const startButton = document.getElementById("startButton");
+
+if (sessionStorage.getItem("entered")) {
+    introOverlay.style.display = "none";
+	backgroundMusic.currentTime = 0;
+    backgroundMusic.play().catch(() => {});
+}
+
+const meowSound = new Audio("./sounds/Meow.wav"); // add your meow sound
+meowSound.volume = 0.6;
+
+startButton.addEventListener("click", () => {
+    sessionStorage.setItem("entered", "true");
+    introOverlay.style.display = "none";
+    
+    // Play the meow first
+    meowSound.currentTime = 0;
+    meowSound.play().catch(() => {});
+    
+    // When the meow finishes, start the background music
+    meowSound.onended = () => {
+    setTimeout(() => {
+        backgroundMusic.currentTime = 0;
+        backgroundMusic.play().catch(() => {});
+                     }, 1000); 
+};
+});
+
+
+const parkBox = document.querySelector(".box.park");
+
+parkBox.addEventListener("mouseenter", () => {
+    backgroundMusic.pause();
+    parkSound.currentTime = 1.5;
+    parkSound.play().catch(() => {});
+});
+
+parkBox.addEventListener("mouseleave", () => {
+    parkSound.pause();
+    backgroundMusic.currentTime = 0;
+    backgroundMusic.volume = 0.2;
+    backgroundMusic.play().catch(() => {});
+});
+
+
+/* TEMPLATE */
+const templateOverlay = document.getElementById("templateOverlay");
+const video = document.getElementById("mainVideo");
+const gameFrame = document.getElementById("gameFrame");
+
+const locationData = {
+    restaraunt: {
+        video: "./videos/Restaurant.mp4",
+        game: "./games/Restaurant.html"
+    },
+    tv_studio: {
+        video: "./videos/Science.mp4",
+        game: "./games/Science.html"
+    },
+    bribe_office: {
+        video: "./videos/Bribe.mp4",
+        game: "./games/Bribe.html"
+    },
+    brother_house: {
+        video: "./videos/Competition.mp4",
+        game: "./games/Competition.html"
+    }
+};
+
+document.querySelectorAll(".box[data-location]").forEach(box => {
+    box.addEventListener("click", () => {
+        const loc = box.dataset.location;
+		
+		backgroundMusic.volume = 0.05; 
+        video.src = locationData[loc].video;
+        gameFrame.src = locationData[loc].game;
+
+        templateOverlay.style.display = "block";
+
+        // show cover
+        document.getElementById("gameCover").style.display = "block";
+
+        // remove previous ended listener
+        video.onended = () => {
+            // hide cover when video ends
+            document.getElementById("gameCover").style.display = "none";
+        };
+    });
+});
+
+/* BACK */
+document.getElementById("backButton").addEventListener("click", () => {
+    templateOverlay.style.display = "none";
+    video.pause();
+    video.src = "";
+    gameFrame.src = "";
+	backgroundMusic.volume = 0.2 
+});
+
+
+
+document.addEventListener("DOMContentLoaded", () => {
+
+    // STAR CONFIGURATION
+    const stars = [
+        { selector: ".restaraunt", src: "./images/redStar.png", name: "redStar" },
+        { selector: ".tv_studio", src: "./images/blueStar.png", name: "blueStar" },
+        { selector: ".bribe_office", src: "./images/greenStar.png", name: "greenStar" },
+        { selector: ".brother_house", src: "./images/yellowStar.png", name: "yellowStar" }
+    ];
+
+    const starImages = {};
+
+    // CREATE STAR IMAGES AND APPEND TO BOXES
+    stars.forEach(({selector, src, name}) => {
+        const div = document.querySelector(selector);
+        const img = document.createElement("img");
+        img.src = src;
+        img.classList.add("star");
+        img.style.display = "none"; // hidden initially
+        div.appendChild(img);
+        starImages[name] = img;
+    });
+
+        //  FUNCTIONS FOR EACH STAR
+    window.getRedStar = function() {
+        window.redStar = true;
+        starImages.redStar.style.display = "block";
+        console.log("Red Star obtained!");
+    }
+
+    window.getBlueStar = function() {
+        window.blueStar = true;
+        starImages.blueStar.style.display = "block";
+        console.log("Blue Star obtained!");
+    }
+
+    window.getGreenStar = function() {
+        window.greenStar = true;
+        starImages.greenStar.style.display = "block";
+        console.log("Green Star obtained!");
+    }
+
+    window.getYellowStar = function() {
+        window.yellowStar = true;
+        starImages.yellowStar.style.display = "block";
+        console.log("Yellow Star obtained!");
+    }
+
+
+// Events for calling the functions of each star
+	window.addEventListener("message", (event) => {
+		if(event.data.action === "getRedStar") {
+			getRedStar();
+		}
+	});
+	
+		window.addEventListener("message", (event) => {
+		if(event.data.action === "getBlueStar") {
+			getBlueStar();
+		}
+	});
+	
+		window.addEventListener("message", (event) => {
+		if(event.data.action === "getGreenStar") {
+			getGreenStar();
+		}
+	});
+	
+		window.addEventListener("message", (event) => {
+		if(event.data.action === "getYellowStar") {
+			getYellowStar();
+		}
+	});
+
+const parkPrize = document.querySelector(".parkPrize");
+
+    // continuous check if all stars are obtained
+    setInterval(() => 
+	{
+     if(window.redStar && window.blueStar && window.greenStar && window.yellowStar) 
+	 {
+        console.log("All stars are obtained!");
+        parkPrize.style.display = "block"; 
+     }
+    }, 1000);
+	
+	
+const catPopup = document.getElementById("catPopup");
+
+parkPrize.addEventListener("click", () => {
+    parkPrize.style.backgroundImage = 'url("./images/CatClicked.png")';
+    catPopup.style.display = "flex";
+    backgroundMusic.pause();
+});
+			
+});
+
+
+</script>
+
+</body>
+</html>

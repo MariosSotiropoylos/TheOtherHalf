@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<title> Serve the people! </title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html, body {
+    width: 100%;
+    height: 100%;
+}
+
+body {
+    background-image: url("./assets/restaurantBG.jpg");
+    background-size: 100vw 100vh;
+    background-position: center;
+    background-repeat: no-repeat;
+    overflow: hidden;
+    font-family: Arial, sans-serif;
+}
+
+#game {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+}
+
+/* PLAYER */
+#player {
+    position: absolute;
+    width: 40px;
+    height: 40px;
+    background: url("./assets/server.png") center/contain no-repeat;
+    z-index: 500;
+}
+
+/* ITEMS */
+.item {
+    position: absolute;
+    width: 10vw; 
+    height: 10vw; 
+    max-width: 150px;
+    max-height: 150px;
+}
+
+#wine    { background: url("./assets/wine.png") center/contain no-repeat; top: 21%; left: 25%;}
+#pizza   { background: url("./assets/pizza.png") center/contain no-repeat; top: 21%; left: 40%; }
+#dessert { background: url("./assets/dessert.png") center/contain no-repeat; top: 21%; left: 55%; }
+#pasta   { background: url("./assets/carbonara.png") center/contain no-repeat; top: 21%; left: 70%; }
+
+/* SHRINK HELD ITEM */
+.held {
+    transform: scale(0.9);
+    pointer-events: none;
+}
+
+/* BUBBLES */
+.bubble {
+    position: absolute;
+    width: 18vw; 
+    height: 18vw; 
+    display: none;
+}
+
+#bubble0 { background: url("./assets/wineBubble.png") center/contain no-repeat; left: 15%; bottom: 18%; }
+#bubble1 { background: url("./assets/forkBubble.png") center/contain no-repeat; left: 55%; bottom: 18%; }
+#bubble2 { background: url("./assets/pizzaBubble.png") center/contain no-repeat; right: 10%; bottom: 5%; }
+
+/* UI */
+#prompt {
+    position: absolute;
+    bottom: 20px; /* moved to bottom */
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(255,255,255,0.95);
+    padding: 12px 16px; /* a bit bigger */
+    border-radius: 10px;
+    display: none;
+    font-size: 18px; /* slightly bigger text */
+    z-index: 10;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+	text-align: center;
+}
+
+#message {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.75);
+    color: white;
+    font-size: 36px;
+    text-align: center;
+    z-index: 999;
+}
+
+/* START OVERLAY */
+#startOverlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.9);
+    color: white;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+    text-align: center;
+    cursor: pointer;
+    z-index: 20;
+}
+</style>
+</head>
+
+<body>
+<div id="game">
+
+    <div id="player"></div>
+
+    <!-- Items -->
+    <div id="wine" class="item" data-id="wine"></div>
+    <div id="pizza" class="item" data-id="pizza"></div>
+    <div id="dessert" class="item" data-id="dessert"></div>
+    <div id="pasta" class="item" data-id="pasta"></div>
+
+    <!-- Tables (visual only) -->
+    <div class="table" style="left:220px"></div>
+    <div class="table" style="left:420px"></div>
+    <div class="table" style="left:620px"></div>
+
+    <!-- Bubbles -->
+    <div id="bubble0" class="bubble"></div>
+    <div id="bubble1" class="bubble"></div>
+    <div id="bubble2" class="bubble"></div>
+
+    <!-- UI -->
+    <div id="prompt"></div>
+    <div id="message"></div>
+
+    <!-- START OVERLAY -->
+    <div id="startOverlay"> 
+	 Κάνε Κλίκ  για να ξεκινήσεις <br> <b style="margin-top:10px;"> Πήγαινε την σωστή παραγγελία </b> 
+	</div>
+
+</div>
+
+<script>
+const player = document.getElementById("player");
+const game = document.getElementById("game");
+const items = [...document.querySelectorAll(".item")];
+const bubbles = [...document.querySelectorAll(".bubble")];
+const prompt = document.getElementById("prompt");
+const message = document.getElementById("message");
+const startOverlay = document.getElementById("startOverlay");
+
+// Audio 
+const pickupSound = new Audio("./assets/item.wav");
+pickupSound.preload = "auto";
+pickupSound.volume = 0.75;
+
+const winSound = new Audio("./assets/win.wav");
+winSound.preload = "auto";
+winSound.volume = 0.7;
+
+const wrongSound = new Audio("./assets/wrong.wav");
+wrongSound.preload = "auto";
+wrongSound.volume = 0.7;
+
+const correctSound = new Audio("./assets/correctDing.mp3");
+correctSound.preload = "auto";
+correctSound.volume = 0.7;
+
+let x = 0;
+let y = 0;
+const speed = 12;
+
+let heldItem = null;
+let heldElement = null;
+let heldHomeRect = null;
+
+let round = 0;
+let score = 0;
+let gameOver = false;
+let gameStarted = false;
+
+const wants = ["wine", "pasta", "pizza"];
+
+// Distances
+const itemDistance = 60;    // distance to pick up/return items
+const bubbleDistance = 70;  // distance to deliver to bubbles
+
+/* HELPERS */
+function rect(el) { return el.getBoundingClientRect(); }
+
+function near(a, b, d = 0) {
+    const ra = rect(a), rb = rect(b);
+    const dx = (ra.x + ra.width/2) - (rb.x + rb.width/2);
+    const dy = (ra.y + ra.height/2) - (rb.y + rb.height/2);
+    return Math.hypot(dx, dy) < d;
+}
+
+// Collision detection for bubbles
+function collides(a, b) {
+    const ra = rect(a), rb = rect(b);
+    return !(
+        ra.right < rb.left ||
+        ra.left > rb.right ||
+        ra.bottom < rb.top ||
+        ra.top > rb.bottom
+    );
+}
+
+// Prevent player from going outside game area
+function clampPlayerPosition() {
+    const gameRect = game.getBoundingClientRect();
+    const playerWidth = player.offsetWidth;
+    const playerHeight = player.offsetHeight;
+
+    if (x < 0) x = 0;
+    if (x + playerWidth > gameRect.width) x = gameRect.width - playerWidth;
+    if (y < 0) y = 0;
+    if (y + playerHeight > gameRect.height) y = gameRect.height - playerHeight;
+}
+
+function blockItems() {
+    let lowest = 0;
+    items.forEach(i => {
+        if (i.style.display !== "none") {
+            lowest = Math.max(lowest, rect(i).bottom);
+        }
+    });
+    if (y < lowest + 4) y = lowest + 4;
+}
+
+function updatePlayer() {
+    player.style.left = x + "px";
+    player.style.top = y + "px";
+}
+
+/* HELD ITEM FOLLOWING */
+function updateHeldItem() {
+    if (heldElement) {
+        heldElement.style.position = "absolute";
+        heldElement.style.display = "block";
+        heldElement.style.zIndex = 5;
+        heldElement.classList.add("held");
+
+        const playerRect = player.getBoundingClientRect();
+        const playerCenterX = playerRect.left + playerRect.width / 2;
+        const playerTopY = playerRect.top;
+
+        const itemWidth = heldElement.offsetWidth;
+        const itemHeight = heldElement.offsetHeight;
+        const gap = 10;
+
+        heldElement.style.left = playerCenterX - itemWidth / 2 + "px";
+        heldElement.style.top = playerTopY - itemHeight - gap + "px";
+    }
+}
+
+/* PROMPT */
+function updatePrompt() {
+    if (!gameStarted || gameOver) return;
+    prompt.style.display = "none";
+
+    // Near home (returning item)
+    if (heldItem && heldHomeRect) {
+        const homeProxy = { getBoundingClientRect: () => heldHomeRect };
+        if (near(player, homeProxy, itemDistance)) {
+            prompt.innerText = "Πάτα SPACE για να το βάλεις πίσω";
+            prompt.style.display = "block";
+            return;
+        }
+    }
+
+    // Near bubble (deliver)
+    if (heldItem && near(player, bubbles[round], bubbleDistance)) {
+        prompt.innerText = "Πάτα SPACE για να το παραδώσεις";
+        prompt.style.display = "block";
+        return;
+    }
+
+    // Near items (pick up)
+    if (!heldItem) {
+        for (const i of items) {
+            if (i.style.display !== "none" && near(player, i, itemDistance)) {
+                prompt.innerText = "Πάτα SPACE για να το πάρεις";
+                prompt.style.display = "block";
+                return;
+            }
+        }
+    }
+}
+
+/* TELEPORT PLAYER TO CENTER (not inside bubble) */
+function teleportPlayer() {
+
+    x = game.clientWidth / 2 - player.offsetWidth / 2;
+    y = game.clientHeight / 2 - player.offsetHeight / 2;
+
+    clampPlayerPosition();
+	updatePlayer(); 
+
+    let safety = 0;
+    while (bubbles.some(b => b.style.display !== "none" && collides(player, b)) && safety < 20) {
+        y -= 20;
+        safety++;
+    }
+    updatePlayer();
+}
+
+/* INPUT */
+document.addEventListener("keydown", e => {
+    if (!gameStarted && e.code === "Space") startGame();
+    if (gameOver && e.key.toLowerCase() === "r") resetGame();
+    if (!gameStarted || gameOver) return;
+
+    let newX = x;
+    let newY = y;
+
+    if (e.key === "ArrowLeft") newX -= speed;
+    if (e.key === "ArrowRight") newX += speed;
+    if (e.key === "ArrowUp") newY -= speed;
+    if (e.key === "ArrowDown") newY += speed;
+
+    const tempPlayer = player.cloneNode();
+    tempPlayer.style.left = newX + "px";
+    tempPlayer.style.top = newY + "px";
+    document.body.appendChild(tempPlayer);
+
+    let blocked = false;
+    bubbles.forEach(b => {
+        if (b.style.display !== "none" && collides(tempPlayer, b)) blocked = false;
+    });
+
+    document.body.removeChild(tempPlayer);
+
+    if (!blocked) {
+        x = newX;
+        y = newY;
+        clampPlayerPosition(); // keep player inside screen
+    }
+
+    blockItems();
+
+    if (e.key === " ") action();
+
+    updatePlayer();
+    updateHeldItem();
+    updatePrompt();
+});
+
+document.addEventListener("click", () => {
+    if (!gameStarted) startGame();
+});
+
+/* ACTION */
+function action() {
+    // Pick up item
+    if (!heldItem) {
+        for (const i of items) {
+            if (i.style.display !== "none" && near(player, i, itemDistance)) {
+                heldItem = i.dataset.id;
+                heldElement = i;
+                heldHomeRect = rect(i);
+                pickupSound.currentTime = 0;
+                pickupSound.play();
+                updatePrompt();
+                return;
+            }
+        }
+        return;
+    }
+
+    // Return item
+    const homeProxy = { getBoundingClientRect: () => heldHomeRect };
+    if (near(player, homeProxy, itemDistance)) {
+        heldElement.style.left = heldHomeRect.left + "px";
+        heldElement.style.top = heldHomeRect.top + "px";
+        heldElement.classList.remove("held");
+        heldElement = null;
+        heldItem = null;
+        heldHomeRect = null;
+        updatePrompt();
+        return;
+    }
+
+    // Deliver item
+    if (near(player, bubbles[round], bubbleDistance)) {
+        if (heldItem === wants[round]) {
+            correctSound.currentTime = 0;
+            correctSound.play();
+            score++;
+        } 
+        else {
+            wrongSound.currentTime = 0;
+            wrongSound.play();
+        }
+
+        heldElement.style.left = heldHomeRect.left + "px";
+        heldElement.style.top = heldHomeRect.top + "px";
+        heldElement.classList.remove("held");
+        heldElement = null;
+        heldItem = null;
+        heldHomeRect = null;
+
+        teleportPlayer(); // teleport safely
+
+        updatePrompt();
+        nextRound();
+    }
+}
+
+/* ROUND & END */
+function nextRound() {
+    bubbles[round].style.display = "none";
+    items.forEach(i => i.style.display = "block");
+    round++;
+    if (round < bubbles.length) bubbles[round].style.display = "block";
+    else setTimeout(endGame, 1000);
+}
+
+function endGame() {
+    gameOver = true;
+    message.style.display = "flex";
+
+    if (score >= 2) 
+	{
+        winSound.currentTime = 0; 
+        winSound.play().catch(() => {});
+        message.innerHTML = "Κέρδισες ένα αστέρι!";
+        window.parent.postMessage({ action: "getRedStar" }, "*");
+    } 
+	else 
+	{
+        message.innerHTML = "Έχασες<br>Πάτα R για να ξαναπροσπαθήσεις";
+    }
+}
+
+function resetGame() {
+    gameOver = false;
+    round = 0;
+    score = 0;
+    heldItem = heldElement = heldHomeRect = null;
+
+    items.forEach(i => {
+        i.style.display = "block";
+        i.classList.remove("held");
+    });
+    bubbles.forEach(b => b.style.display = "none");
+    if (bubbles.length > 0) bubbles[0].style.display = "block";
+
+    prompt.style.display = "none";
+    message.style.display = "none";
+
+    // Start player at center of game
+    const gameRect = game.getBoundingClientRect();
+    x = gameRect.width / 2 - player.offsetWidth / 2;
+    y = gameRect.height / 2 - player.offsetHeight / 2;
+    clampPlayerPosition();
+    updatePlayer();
+}
+
+function startGame() {
+    gameStarted = true;
+    startOverlay.style.display = "none";
+    if (bubbles.length > 0) bubbles[0].style.display = "block";
+
+    // Start player at center of game
+    const gameRect = game.getBoundingClientRect();
+    x = gameRect.width / 2 - player.offsetWidth / 2;
+    y = gameRect.height / 2 - player.offsetHeight / 2;
+    clampPlayerPosition();
+    updatePlayer();
+}
+
+function update() {
+    if (gameStarted && !gameOver) {
+        updateHeldItem();
+        updatePrompt();
+    }
+    requestAnimationFrame(update);
+}
+
+// START
+update();
+</script>
+
+
+</body>
+</html>

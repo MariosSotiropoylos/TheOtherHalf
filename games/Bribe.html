@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<title> Avoid the Bribes! </title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html, body {
+    width: 100%;
+    height: 100%;
+}
+
+body {
+    background-image: url("./assets/bribeBG.jpg");
+    backdrop-filter: contrast(0.5);
+    background-size: 100vw 100vh;
+    background-position: center;
+    background-repeat: no-repeat;
+    overflow: hidden;
+    font-family: Arial, sans-serif;
+    background-color: rgba(75, 106, 209, 0.655);
+}
+
+/* UI */
+#ui {
+    position: absolute;
+    top: 6px;
+    left: 12px;
+    color: rgb(0, 0, 0);
+    font-size: 30px;
+    display: none;
+}
+
+#message {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 36px;
+    color: white;
+    background: rgba(0,0,0,0.8);
+    text-align: center;
+    z-index: 200;
+}
+
+/* PLAYER IMAGE */
+#player {
+    position: absolute;
+    bottom: 10px;
+    width: 55px;
+    height: 55px;
+    background: url("./assets/Player.png") center/contain no-repeat;
+}
+
+/* ENEMY IMAGE */
+#enemy {
+    position: absolute;
+    top: 30px;
+    width: 80px;
+    height: 80px;
+    background: url("./assets/Enemy.png") center/contain no-repeat;
+}
+
+/* PROJECTILES */
+.projectile.small {
+    position: absolute;
+    width: 40px;
+    height: 20px;
+    background: url("./assets/money.png") center/contain no-repeat;
+}
+
+.projectile.large {
+    position: absolute;
+    width: 40px;
+    height: 40px;
+    background: url("./assets/suitcase.png") center/contain no-repeat;
+}
+</style>
+</head>
+
+<body>
+
+<div id="ui"><span id="time">10</span></div>
+<div id="message">
+ Κάνε Κλίκ  για να ξεκινήσεις <br> <b style="margin-top:10px;"> Απέφυγε τις δωροδοκίες </b> 
+</div>
+
+<div id="player"></div>
+<div id="enemy"></div>
+
+<script>
+/* Elements */
+const player = document.getElementById("player");
+const enemy = document.getElementById("enemy");
+const timeEl = document.getElementById("time");
+const message = document.getElementById("message");
+const ui = document.getElementById("ui");
+
+/* AUDIO */
+const winSound = new Audio("./assets/win.wav");
+winSound.preload = "auto";
+winSound.volume = 0.8;
+
+const damageSound = new Audio("./assets/damage.wav");
+damageSound.preload = "auto";
+damageSound.volume = 0.9;
+
+/* Game state */
+let keys = {};
+let projectiles = [];
+let gameStarted = false;
+let gameOver = false;
+let timeLeft = 10;
+let hasRestarted = false;
+let rewardGiven = false;
+
+/* Positions */
+let playerX = window.innerWidth / 2 - 25;
+let enemyX = window.innerWidth / 2 - 35;
+
+/* Enemy random movement */
+let enemyDir = Math.random() < 0.5 ? -1 : 1;
+
+/* Speeds */
+const playerSpeed = 6;
+const enemySpeed = 6.75;
+
+/* Input - Keyboard */
+document.addEventListener("keydown", e => {
+    keys[e.key] = true;
+
+    // Restart with R
+    if (gameOver && e.key.toLowerCase() === "r") {
+        hasRestarted = true;
+        resetGame();
+    }
+});
+
+document.addEventListener("keyup", e => {
+    keys[e.key] = false;
+});
+
+/* Input - Mouse */
+document.addEventListener("click", () => {
+    if (!gameStarted) {
+        startGame();
+    }
+});
+
+
+/* Start game */
+function startGame() {
+
+    gameStarted = true;
+    message.style.display = "none";
+    ui.style.display = "block";
+    startTimer();
+    startShooting();
+}
+
+/* Reset game */
+function resetGame() {
+    gameOver = false;
+    gameStarted = true;
+    timeLeft = 10;
+    timeEl.textContent = timeLeft;
+
+    projectiles.forEach(p => p.remove());
+    projectiles = [];
+
+    playerX = window.innerWidth / 2 - 25;
+    enemyX = window.innerWidth / 2 - 35;
+
+    enemyDir = Math.random() < 0.5 ? -1 : 1;
+
+    message.style.display = "none";
+    ui.style.display = "block";
+
+    player.style.backgroundImage = "url('./assets/Player.png')";
+}
+
+/* Timer */
+function startTimer() {
+    setInterval(() => {
+        if (!gameStarted || gameOver) return;
+        timeLeft--;
+        timeEl.textContent = timeLeft;
+        if (timeLeft <= 0) win();
+    }, 1000);
+}
+
+/* Enemy random direction change */
+setInterval(() => {
+    if (!gameStarted || gameOver) return;
+    enemyDir = Math.random() < 0.5 ? -1 : 1;
+}, 700);
+
+/* Shooting */
+function startShooting() {
+    setInterval(() => {
+        if (!gameStarted || gameOver) return;
+        shootProjectile();
+    }, 600);
+}
+
+function shootProjectile() {
+    const proj = document.createElement("div");
+    const isLarge = Math.random() < 0.4;
+
+    proj.classList.add("projectile", isLarge ? "large" : "small");
+    proj.x = enemyX + enemy.offsetWidth / 2;
+    proj.y = enemy.offsetTop + enemy.offsetHeight;
+    proj.speed = isLarge ? 4 : 5.5;
+
+    document.body.appendChild(proj);
+    projectiles.push(proj);
+}
+
+/* Main loop */
+function update() {
+    if (!gameStarted || gameOver) {
+        requestAnimationFrame(update);
+        return;
+    }
+
+    /* Player */
+    if (keys["ArrowLeft"]) playerX -= playerSpeed;
+    if (keys["ArrowRight"]) playerX += playerSpeed;
+
+    playerX = Math.max(0, Math.min(window.innerWidth - player.offsetWidth, playerX));
+    player.style.left = playerX + "px";
+
+    /* Enemy */
+    enemyX += enemySpeed * enemyDir;
+    if (enemyX <= 0 || enemyX + enemy.offsetWidth >= window.innerWidth) {
+        enemyDir *= -1;
+    }
+    enemy.style.left = enemyX + "px";
+
+    /* Projectiles */
+    projectiles.forEach((p, i) => {
+        p.y += p.speed;
+        p.style.left = p.x + "px";
+        p.style.top = p.y + "px";
+
+        if (collision(p, player)) lose();
+
+        if (p.y > window.innerHeight) {
+            p.remove();
+            projectiles.splice(i, 1);
+        }
+    });
+
+    requestAnimationFrame(update);
+}
+
+/* Collision */
+function collision(a, b) {
+    const r1 = a.getBoundingClientRect();
+    const r2 = b.getBoundingClientRect();
+    return !(
+        r1.top > r2.bottom ||
+        r1.bottom < r2.top ||
+        r1.left > r2.right ||
+        r1.right < r2.left
+    );
+}
+
+/* End states */
+function lose() {
+    gameOver = true;
+  
+
+    damageSound.currentTime = 0;
+    damageSound.play();
+
+    message.style.display = "flex";
+    message.innerHTML = "Έχασες<br>Πάτα R για να ξαναπροσπαθήσεις";
+    
+    player.style.backgroundImage = "url('./assets/PlayerOH.png')";
+}
+
+function win() {
+    if (!rewardGiven) {
+        rewardGiven = true;
+        gameOver = true;
+
+        winSound.currentTime = 0; 
+        winSound.play().catch(() => {});
+
+        message.style.display = "flex";
+        message.innerHTML = "Κέρδισες ένα αστέρι!";
+        window.parent.postMessage({ action: "getGreenStar" }, "*");
+
+        player.style.backgroundImage = "url('./assets/PlayerWIN.png')";
+    }
+}
+
+/* Initial state */
+if (hasRestarted) {
+    message.style.display = "none";
+    gameStarted = true;
+    ui.style.display = "block";
+}
+
+/* Loop */
+update();
+</script>
+
+</body>
+</html>
